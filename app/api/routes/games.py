@@ -9,6 +9,7 @@ from app.schemas.game import (
     GameSessionCreate, GameSessionFinish, GameSessionOut,
     MemoryGameConfig, MathQuestion, FaceQuestion, WordQuestion,
 )
+from app.api.routes.plans import require_game_access
 from app.services import memory_game, math_game, face_game, word_game, race_game, tug_game, difficulty as diff_service
 
 router = APIRouter(prefix="/games", tags=["Jogos"])
@@ -274,6 +275,7 @@ def start_race(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    require_game_access(current_user, GameType.RACE)
     cfg = race_game.config(payload.difficulty)
     session = _start_session(GameType.RACE, payload, cfg["rounds"], current_user, db)
     return {"session_id": session.id, **cfg}
@@ -308,6 +310,7 @@ def start_tug(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    require_game_access(current_user, GameType.TUG)
     cfg = tug_game.config(payload.difficulty)
     session = _start_session(GameType.TUG, payload, 1, current_user, db)
     return {"session_id": session.id, "countdown_seconds": tug_game.COUNTDOWN_SECONDS, **cfg}

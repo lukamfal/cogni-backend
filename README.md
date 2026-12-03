@@ -1,67 +1,58 @@
 # CogniMente — Backend
 
-API FastAPI para o app de treinamento cognitivo para idosos.
+API em FastAPI do CogniMente, app de treinamento cognitivo para idosos.
+O app (frontend) fica em [lukamfal/cogni-frontend](https://github.com/lukamfal/cogni-frontend).
 
-## Requisitos
-- Python 3.12+
-- PostgreSQL 16+
-- Redis 7+
+## Como rodar (Docker)
 
-## Configuração rápida
+Precisa do [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-# 1. Clone e entre na pasta
-cd cogni-backend
-
-# 2. Crie o .env a partir do exemplo
-cp .env.example .env
-# edite o .env com suas credenciais
-
-# 3. Instale dependências
-pip install -r requirements.txt
-
-# 4. Suba o banco e redis com Docker
-docker compose up db redis -d
-
-# 5. Crie as tabelas
-make shell
-
-# 6. Rode o servidor
-make dev
+cp .env.example .env          # depois troque o SECRET_KEY (veja o comentário no arquivo)
+docker compose up --build     # sobe API, PostgreSQL e Redis e aplica as migrações
 ```
 
-A documentação interativa estará em: http://localhost:8000/docs
+- API: http://localhost:8000
+- Documentação interativa: http://localhost:8000/docs (só com `APP_ENV=development`)
+- Para derrubar: `docker compose down` (ou `make docker-down`)
+
+## Configuração (`.env`)
+
+| Variável | Para que serve |
+|---|---|
+| `SECRET_KEY` | Assina os logins. Em produção a API não sobe com a chave de exemplo. |
+| `APP_ENV` | `development` abre o `/docs` e o Premium de teste; `production` fecha os dois. |
+| `ALLOWED_ORIGINS` | Endereço do app (CORS). Padrão: `http://localhost:3000`. |
+| `PUBLIC_BASE_URL` | Endereço público da API, usado nos links das fotos. |
+| `RESEND_API_KEY` | Chave do [Resend](https://resend.com) para o e-mail de "esqueci a senha". Sem ela, em desenvolvimento o código aparece no log (`docker compose logs api`). |
+| `EMAIL_FROM` | Remetente. O de teste do Resend só entrega para o e-mail dono da conta. |
+| `PREMIUM_TEST_MODE` | Libera ativar o Premium sem pagar (só em desenvolvimento). |
+
+## O que a API faz
+
+- **Contas:** cadastro como quem joga ou quem acompanha, login com bloqueio depois de 5 senhas erradas, e "esqueci a senha" com código de 5 dígitos por e-mail.
+- **Jogos:** Memória, Matemática, Reconhecer Família, Complete a Palavra e, no Premium, Corrida e Cabo de Guerra. O placar é calculado e validado no servidor.
+- **Dificuldade adaptativa:** `/api/games/suggest-difficulty/{jogo}` olha as últimas 5 partidas. Acima de 85% de acerto sobe o nível, abaixo de 50% desce.
+- **Família:** fotos de familiares para o jogo Reconhecer Família. O arquivo é conferido e os dados escondidos da foto são apagados.
+- **Saúde:** registro diário de água, sono, humor, movimento e remédios.
+- **Acompanhamento:** um familiar pede para acompanhar pelo e-mail e quem joga precisa permitir.
+- **Planos:** Grátis e Premium (`/api/plans`).
 
 ## Rotas principais
 
-| Método | Endpoint | Descrição |
-|--------|----------|-----------|
-| POST | /api/auth/register | Cadastro de usuário |
-| POST | /api/auth/login | Login, retorna token JWT |
-| GET | /api/profiles/me | Perfil do usuário logado |
-| POST | /api/games/memory/start | Inicia jogo da memória |
-| POST | /api/games/memory/finish/{id} | Finaliza e salva pontuação |
-| POST | /api/games/math/start | Inicia jogo de matemática |
-| POST | /api/games/face/start | Inicia jogo de familiares |
-| POST | /api/games/word/start | Inicia jogo de palavras |
-| GET | /api/games/suggest-difficulty/{type} | Sugere nível baseado no histórico |
-| GET | /api/family/ | Lista familiares cadastrados |
-| POST | /api/family/ | Adiciona familiar com foto |
-| GET | /api/scores/history | Histórico de sessões |
-| GET | /api/scores/best | Melhores pontuações |
-| GET | /api/scores/summary | Resumo geral (streak, pontos) |
+| Método | Rota | O que faz |
+|---|---|---|
+| POST | `/api/auth/register` · `/api/auth/login` | Cadastro e login (token JWT) |
+| POST | `/api/auth/forgot-password` · `/verify-reset-code` · `/reset-password` | Esqueci a senha |
+| GET | `/api/profiles/me` | Perfil de quem está logado |
+| POST | `/api/games/{memory,math,face,word,race,tug}/start` | Começa um jogo |
+| POST | `/api/games/{jogo}/finish/{id}` | Termina e salva o placar |
+| GET | `/api/scores/summary` · `/history` · `/best` | Pontos, histórico e recordes |
+| GET/POST | `/api/family/` | Familiares com foto |
+| GET/POST/PATCH | `/api/health/...` | Registro de saúde |
+| `*` | `/api/care/...` | Acompanhamento com permissão |
+| GET/POST | `/api/plans` · `/api/plans/test/activate` | Planos |
 
-## Estrutura de dificuldade adaptativa
+## Segurança
 
-O endpoint `/api/games/suggest-difficulty/{game_type}` analisa as últimas
-5 sessões do jogador e sugere automaticamente o nível ideal:
-- Acurácia > 85% → sobe o nível
-- Acurácia < 50% → desce o nível
-- Entre 50-85% → mantém o nível atual
-
-## Docker completo
-
-```bash
-make docker-up   # sobe tudo (api + db + redis)
-make docker-down # derruba
-```
+Foram testados 14 ataques comuns (trocar o ID na URL, alterar o placar, repetir jogo, virar admin no cadastro, chutar senha, arquivo que não é foto, SQL injection e outros). As proteções estão no código e na descrição dos PRs deste repositório.

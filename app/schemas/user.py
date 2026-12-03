@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     role: UserRole
     avatar_url: Optional[str]
     is_active: bool
+    plan: str = "free"
     created_at: datetime
 
     model_config = {"from_attributes": True}
