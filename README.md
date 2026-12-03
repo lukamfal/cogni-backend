@@ -53,6 +53,16 @@ docker compose up --build     # sobe API, PostgreSQL e Redis e aplica as migraç
 | `*` | `/api/care/...` | Acompanhamento com permissão |
 | GET/POST | `/api/plans` · `/api/plans/test/activate` | Planos |
 
+## Testes
+
+60 casos de teste automáticos da API, com a API rodando:
+
+```bash
+node tests/api/run-all.mjs
+```
+
+Os detalhes estão em [`tests/README.md`](tests/README.md).
+
 ## Segurança
 
-Foram testados 14 ataques comuns (trocar o ID na URL, alterar o placar, repetir jogo, virar admin no cadastro, chutar senha, arquivo que não é foto, SQL injection e outros). As proteções estão no código e na descrição dos PRs deste repositório.
+Foram testados 14 ataques comuns (trocar o ID na URL, alterar o placar, repetir jogo, virar admin no cadastro, chutar senha, arquivo que não é foto, SQL injection e outros). Todos viraram casos de teste (CT-46 a CT-60).
