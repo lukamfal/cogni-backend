@@ -26,6 +26,9 @@ class User(Base):
     # elder pode ter um cuidador vinculado
     caregiver_id = Column(Integer, nullable=True)
 
+    # Plano: "free" ou "premium". Premium libera os jogos especiais (corrida, cabo de guerra...).
+    plan = Column(String(20), nullable=False, default="free", server_default="free")
+
     # relacionamentos
     game_sessions = relationship("GameSession", back_populates="user", cascade="all, delete-orphan")
     scores = relationship("Score", back_populates="user", cascade="all, delete-orphan")

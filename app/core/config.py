@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     # Endereço público da API, usado nos links das fotos enviadas.
     PUBLIC_BASE_URL: str = "http://localhost:8000"
 
+    # E-mail pelo Resend. Sem chave, em desenvolvimento os e-mails aparecem no log.
+    RESEND_API_KEY: str = ""
+    # O remetente de teste do Resend só entrega para o e-mail dono da conta no Resend.
+    # Para mandar para qualquer pessoa, verifique um domínio no Resend e troque aqui.
+    EMAIL_FROM: str = "CogniMente <onboarding@resend.dev>"
+
+    # Plano Premium sem pagamento, para testar. Fica ligado só em desenvolvimento.
+    PREMIUM_TEST_MODE: bool = True
+
     @property
     def origins_list(self) -> List[str]:
         return [o.strip() for o in self.ALLOWED_ORIGINS.split(",")]
@@ -28,6 +37,10 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return self.APP_ENV.lower() in ("development", "dev", "local")
+
+    @property
+    def premium_test_enabled(self) -> bool:
+        return self.PREMIUM_TEST_MODE and self.is_development
 
     class Config:
         env_file = ".env"
