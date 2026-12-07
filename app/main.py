@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.routes import auth, games, family, profiles, scores, health, care, plans
@@ -18,6 +18,18 @@ app = FastAPI(
 )
 
 app.mount("/uploads", StaticFiles(directory="/app/uploads"), name="uploads")
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    # O navegador não "adivinha" o tipo dos arquivos, e a API não abre dentro de outros sites.
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if not settings.is_development:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,

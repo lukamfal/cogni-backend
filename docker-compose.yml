@@ -3,6 +3,9 @@ version: "3.9"
 services:
   api:
     build: .
+    # Desenvolvimento: a pasta do projeto é compartilhada com o container (volume abaixo),
+    # e só o root consegue gravar nela. No site publicado a imagem roda sem root.
+    user: root
     ports:
       - "8000:8000"
     env_file: .env

@@ -18,7 +18,7 @@ router = APIRouter(prefix="/plans", tags=["Planos"])
 
 FREE, PREMIUM = "free", "premium"
 # Jogos que só quem tem Premium pode jogar. Os próximos jogos especiais entram aqui.
-PREMIUM_GAMES = {GameType.RACE, GameType.TUG}
+PREMIUM_GAMES = {GameType.RACE, GameType.TUG, GameType.PIRATE, GameType.BUTTERFLY}
 
 
 def is_premium(user: User) -> bool:

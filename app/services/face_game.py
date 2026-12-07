@@ -2,6 +2,7 @@ import random
 from sqlalchemy.orm import Session
 from app.models.family_member import FamilyMember
 from app.models.game_session import Difficulty
+from app.services.storage import photo_link
 
 DIFFICULTY_CONFIG = {
     Difficulty.EASY:   {"options_count": 2, "total_questions": 4, "time_per_question": 30},
@@ -39,7 +40,7 @@ def generate_questions(user_id: int, difficulty: Difficulty, db: Session) -> lis
             "question_number": i + 1,
             "total_questions": len(sample),
             "family_member_id": correct_member.id,
-            "photo_url": correct_member.photo_url,
+            "photo_url": photo_link(correct_member.photo_url, correct_member.photo_key) or "",
             "options": options,
             "correct_answer": correct_member.name,
             "time_limit_seconds": cfg["time_per_question"],
