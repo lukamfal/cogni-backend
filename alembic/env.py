@@ -1,7 +1,6 @@
 from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
-import os
 
 config = context.config
 
@@ -13,9 +12,11 @@ from app.models import user, game_session, score, family_member, health, care_li
 
 target_metadata = Base.metadata
 
-database_url = os.getenv("DATABASE_URL")
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url)
+from app.core.config import settings  # noqa: E402
+
+# Mesmo endereço que a API usa (Docker ou Supabase, com SSL no Supabase).
+# O "%" é dobrado porque o alembic.ini trata "%" como especial (senhas com %40, por exemplo).
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:

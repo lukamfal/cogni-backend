@@ -12,6 +12,8 @@ class GameType(str, enum.Enum):
     WORD = "word"
     RACE = "race"
     TUG = "tug"
+    PIRATE = "pirate"        # Ache o Pirata (Premium)
+    BUTTERFLY = "butterfly"  # Pegue a Borboleta (Premium)
 
 
 class Difficulty(str, enum.Enum):

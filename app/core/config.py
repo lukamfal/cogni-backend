@@ -11,6 +11,17 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/cognimente"
     REDIS_URL: str = "redis://localhost:6379/0"
 
+    # Supabase (site publicado). O banco do Supabase entra pelo DATABASE_URL acima.
+    # Com SUPABASE_URL e a chave service_role, as fotos dos familiares vão para o Storage
+    # do Supabase, num bucket PRIVADO; sem elas, ficam na pasta uploads/ (desenvolvimento).
+    SUPABASE_URL: str = ""
+    # Chave secreta: fica só no servidor. Nunca coloque no app (frontend) nem no GitHub.
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_BUCKET: str = "family-photos"
+    # Quanto tempo vale o link de uma foto privada.
+    SIGNED_URL_SECONDS: int = 3600
+
+    # Não usados (fotos agora vão para o Supabase). Ficam para .env antigos continuarem valendo.
     S3_BUCKET_NAME: str = "cognimente-media"
     S3_REGION: str = "us-east-1"
     AWS_ACCESS_KEY_ID: str = ""
@@ -33,6 +44,25 @@ class Settings(BaseSettings):
     @property
     def origins_list(self) -> List[str]:
         return [o.strip() for o in self.ALLOWED_ORIGINS.split(",")]
+
+    @property
+    def database_url(self) -> str:
+        """DATABASE_URL pronto para o SQLAlchemy.
+
+        Aceita o formato que o Supabase mostra (postgres://...) e liga o SSL quando o
+        banco é do Supabase, para a senha e os dados não passarem abertos pela internet.
+        """
+        url = self.DATABASE_URL.strip()
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://"):]
+        if "supabase.co" in url or "supabase.com" in url:
+            if "sslmode=" not in url:
+                url += ("&" if "?" in url else "?") + "sslmode=require"
+        return url
+
+    @property
+    def uses_supabase_storage(self) -> bool:
+        return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_ROLE_KEY)
 
     @property
     def is_development(self) -> bool:

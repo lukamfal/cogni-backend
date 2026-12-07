@@ -3,6 +3,10 @@
 API em FastAPI do CogniMente, app de treinamento cognitivo para idosos.
 O app (frontend) fica em [lukamfal/cogni-frontend](https://github.com/lukamfal/cogni-frontend).
 
+## Publicar o site (Supabase)
+
+O passo a passo para colocar o banco no Supabase e a API e o app no ar está em [DEPLOY.md](DEPLOY.md).
+
 ## Como rodar (Docker)
 
 Precisa do [Docker Desktop](https://www.docker.com/products/docker-desktop/).
@@ -31,7 +35,7 @@ docker compose up --build     # sobe API, PostgreSQL e Redis e aplica as migraç
 ## O que a API faz
 
 - **Contas:** cadastro como quem joga ou quem acompanha, login com bloqueio depois de 5 senhas erradas, e "esqueci a senha" com código de 5 dígitos por e-mail.
-- **Jogos:** Memória, Matemática, Reconhecer Família, Complete a Palavra e, no Premium, Corrida e Cabo de Guerra. O placar é calculado e validado no servidor.
+- **Jogos:** Memória, Matemática, Reconhecer Família, Complete a Palavra e, no Premium, Corrida, Cabo de Guerra, Ache o Pirata e Pegue a Borboleta. O placar é calculado e validado no servidor.
 - **Dificuldade adaptativa:** `/api/games/suggest-difficulty/{jogo}` olha as últimas 5 partidas. Acima de 85% de acerto sobe o nível, abaixo de 50% desce.
 - **Família:** fotos de familiares para o jogo Reconhecer Família. O arquivo é conferido e os dados escondidos da foto são apagados.
 - **Saúde:** registro diário de água, sono, humor, movimento e remédios.
@@ -45,7 +49,7 @@ docker compose up --build     # sobe API, PostgreSQL e Redis e aplica as migraç
 | POST | `/api/auth/register` · `/api/auth/login` | Cadastro e login (token JWT) |
 | POST | `/api/auth/forgot-password` · `/verify-reset-code` · `/reset-password` | Esqueci a senha |
 | GET | `/api/profiles/me` | Perfil de quem está logado |
-| POST | `/api/games/{memory,math,face,word,race,tug}/start` | Começa um jogo |
+| POST | `/api/games/{memory,math,face,word,race,tug,pirate,butterfly}/start` | Começa um jogo |
 | POST | `/api/games/{jogo}/finish/{id}` | Termina e salva o placar |
 | GET | `/api/scores/summary` · `/history` · `/best` | Pontos, histórico e recordes |
 | GET/POST | `/api/family/` | Familiares com foto |
@@ -55,7 +59,7 @@ docker compose up --build     # sobe API, PostgreSQL e Redis e aplica as migraç
 
 ## Testes
 
-60 casos de teste automáticos da API, com a API rodando:
+76 casos de teste automáticos da API, com a API rodando:
 
 ```bash
 node tests/api/run-all.mjs
