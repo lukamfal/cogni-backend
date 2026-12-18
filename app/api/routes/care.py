@@ -1,5 +1,5 @@
 """Acompanhamento: familiares e cuidadores veem o progresso de quem joga, com permissão."""
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -8,15 +8,20 @@ from app.api.deps import get_current_user
 from app.api.routes import scores as scores_routes
 from app.core.database import get_db
 from app.models.care_link import CareLink, CareLinkStatus
+from app.models.game_session import GameSession
 from app.models.user import User, UserRole
 from app.schemas.care import (
     CareRequestCreate, FollowingOut, IncomingRequestOut, FollowerOut, ElderOverview, ScoreSummary,
+    ElderFamilyMember,
 )
 from app.services import health as health_service
 
 router = APIRouter(prefix="/care", tags=["Acompanhamento"])
 
 MAX_LINKS_PER_CAREGIVER = 20
+# Quanto do histórico vai para quem acompanha.
+OVERVIEW_SESSIONS = 300
+OVERVIEW_HEALTH_DAYS = 30
 
 
 def _require_caregiver(user: User) -> None:
@@ -84,13 +89,28 @@ def elder_overview(elder_id: int, current_user: User = Depends(get_current_user)
     if not link or not link.elder:
         raise HTTPException(404, "Pessoa não encontrada")
     elder = link.elder
+    sessions = (
+        db.query(GameSession)
+        .filter(GameSession.user_id == elder.id, GameSession.finished_at.isnot(None))
+        .order_by(GameSession.finished_at.desc())
+        .limit(OVERVIEW_SESSIONS)
+        .all()
+    )
+    health = health_service.get_history(db, elder.id, OVERVIEW_HEALTH_DAYS)
+    week_start = date.today() - timedelta(days=7)
     return ElderOverview(
         elder_id=elder.id,
         elder_name=elder.name,
+        elder_email=elder.email,
+        plan=elder.plan or "free",
+        member_since=elder.created_at,
+        following_since=link.accepted_at,
         summary=ScoreSummary(**scores_routes.summary(current_user=elder, db=db)),
-        recent_sessions=scores_routes.history(game_type=None, limit=50, current_user=elder, db=db),
+        recent_sessions=sessions,
         health_summary=health_service.get_weekly_summary(db, elder.id),
-        health_week=health_service.get_history(db, elder.id, 7),
+        health_week=[l for l in health if l.log_date >= week_start],
+        health_history=health,
+        family=[ElderFamilyMember(name=m.name, relation=m.relation) for m in elder.family_members],
     )
 
 
