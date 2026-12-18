@@ -28,7 +28,9 @@ t.check('CT-27', 'Quem joga permite', acc.status === 200, `-> ${acc.status}`)
 
 const ok = (await call('/care/following', { token: care.token })).data.find(l => l.elder_email === elder.email)
 const ov = await call(`/care/elders/${ok.elder_id}/overview`, { token: care.token })
-t.check('CT-28', 'Depois de permitir, vê o progresso', ov.status === 200 && ov.data?.elder_name === 'Teste vovo', `-> ${ov.status}`)
+const full = ov.data?.elder_email === elder.email && Array.isArray(ov.data?.health_history) && Array.isArray(ov.data?.family) && !!ov.data?.following_since
+const noSecrets = !/hashed_password|game_metadata|photo_key/.test(JSON.stringify(ov.data))
+t.check('CT-28', 'Depois de permitir, vê o perfil, os jogos e a saúde (sem senha nem respostas)', ov.status === 200 && ov.data?.elder_name === 'Teste vovo' && full && noSecrets, `-> ${ov.status}`)
 
 const intruder = await register('intrusa', { role: 'caregiver' })
 const peek = await call(`/care/elders/${ok.elder_id}/overview`, { token: intruder.token })

@@ -44,11 +44,27 @@ class ScoreSummary(BaseModel):
     streak_days: int
 
 
+class ElderFamilyMember(BaseModel):
+    """Familiar cadastrado por quem joga (sem a foto)."""
+    name: str
+    relation: str
+
+
 class ElderOverview(BaseModel):
-    """O que quem acompanha consegue ver de quem joga."""
+    """O que quem acompanha consegue ver de quem joga.
+
+    Pensado também para um médico ou cuidador profissional: traz o perfil, todos os
+    jogos recentes e o registro de saúde dos últimos 30 dias, com remédios e observações.
+    """
     elder_id: int
     elder_name: str
+    elder_email: str
+    plan: str
+    member_since: Optional[datetime]
+    following_since: Optional[datetime]
     summary: ScoreSummary
     recent_sessions: list[GameSessionOut]
     health_summary: HealthSummary
     health_week: list[HealthLogOut]
+    health_history: list[HealthLogOut]
+    family: list[ElderFamilyMember]

@@ -12,7 +12,7 @@ from app.schemas.game import (
 )
 from app.api.routes.plans import require_game_access
 from app.services import (
-    memory_game, math_game, face_game, word_game, race_game, tug_game, pirate_game, butterfly_game,
+    memory_game, math_game, face_game, word_game, race_game, tug_game, butterfly_game,
     difficulty as diff_service,
 )
 
@@ -369,39 +369,6 @@ def _int_metadata(payload: GameSessionFinish, key: str, low: int, high: int) -> 
     except (TypeError, ValueError):
         value = 0
     return max(low, min(value, high))
-
-
-# ---------- ACHE O PIRATA ----------
-@router.post("/pirate/start")
-def start_pirate(
-    payload: GameSessionCreate,
-    current_user: User = Depends(player_starting_game),
-    db: Session = Depends(get_db),
-):
-    require_game_access(current_user, GameType.PIRATE)
-    public, answers = pirate_game.generate(payload.difficulty)
-    session = _start_session(GameType.PIRATE, payload, public["rounds"], current_user, db, {"pirates": answers})
-    return {"session_id": session.id, **public}
-
-
-@router.post("/pirate/finish/{session_id}", response_model=GameSessionOut)
-def finish_pirate(
-    session_id: int,
-    payload: GameSessionFinish,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    session = _open_session_for_finish(session_id, GameType.PIRATE, current_user, db)
-    answers = (session.game_metadata or {}).get("pirates", [])
-    total = session.total_questions
-    # O servidor confere qual figura foi tocada em cada cena; o "acertei" do app não conta.
-    found = pirate_game.count_found((payload.metadata or {}).get("picks"), answers)
-    duration = _elapsed_seconds(session)
-    if duration < found * pirate_game.MIN_SECONDS_PER_FIND:
-        found = 0
-    wrong = _int_metadata(payload, "wrong_taps", 0, 500)
-    score = pirate_game.calculate_score(found, total, wrong, duration, session.difficulty)
-    return _save_result(session, db, score, found, total, duration)
 
 
 # ---------- PEGUE A BORBOLETA ----------
