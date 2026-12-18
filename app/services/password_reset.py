@@ -11,7 +11,8 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Optional
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 
 from app.core import kv
 from app.core.config import settings
