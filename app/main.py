@@ -50,6 +50,15 @@ app.include_router(care.router, prefix="/api")
 app.include_router(plans.router, prefix="/api")
 
 
+@app.get("/")
+def root():
+    # Quem abre o endereço da API no navegador vê que ela está no ar (as rotas ficam em /api).
+    info = {"app": settings.APP_NAME, "status": "ok", "api": "/api"}
+    if settings.is_development:
+        info["docs"] = "/docs"
+    return info
+
+
 @app.get("/healthcheck")
 def healthcheck():
     return {"status": "ok", "app": settings.APP_NAME}
