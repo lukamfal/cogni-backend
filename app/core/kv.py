@@ -7,7 +7,20 @@ import redis
 
 from app.core.config import settings
 
-_redis = redis.Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1, decode_responses=True)
+class _NoRedis:
+    """Usado quando REDIS_URL está vazio (site publicado sem Redis): tudo vai para a memória."""
+
+    def __getattr__(self, name):
+        raise redis.ConnectionError("Redis não configurado")
+
+
+def make_client(**kwargs):
+    if not settings.REDIS_URL.strip():
+        return _NoRedis()
+    return redis.Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1, **kwargs)
+
+
+_redis = make_client(decode_responses=True)
 _memory: dict[str, tuple[str, float]] = {}
 _lock = Lock()
 

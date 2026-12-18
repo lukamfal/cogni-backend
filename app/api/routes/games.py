@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from app.core.database import get_db
 from app.api.deps import get_current_user
+from app.core import kv
 from app.models.user import User
 from app.models.game_session import GameSession, GameType, Difficulty
 from app.schemas.game import (
@@ -10,12 +11,25 @@ from app.schemas.game import (
     MemoryGameConfig, MathQuestion, FaceQuestion, WordQuestion,
 )
 from app.api.routes.plans import require_game_access
-from app.services import memory_game, math_game, face_game, word_game, race_game, tug_game, difficulty as diff_service
+from app.services import (
+    memory_game, math_game, face_game, word_game, race_game, tug_game, pirate_game, butterfly_game,
+    difficulty as diff_service,
+)
 
 router = APIRouter(prefix="/games", tags=["Jogos"])
 
 
 # ---------- utilitário ----------
+MAX_STARTS_PER_HOUR = 300  # bem acima do que uma pessoa joga; impede encher o banco de jogos vazios
+
+
+def player_starting_game(current_user: User = Depends(get_current_user)) -> User:
+    """Quem está abrindo um jogo novo, com um limite de jogos por hora."""
+    if kv.incr(f"game_starts:user:{current_user.id}", 3600) > MAX_STARTS_PER_HOUR:
+        raise HTTPException(429, "Muitos jogos começados em pouco tempo. Descanse um pouco e tente de novo.")
+    return current_user
+
+
 def _get_session_or_404(session_id: int, user: User, db: Session) -> GameSession:
     session = db.query(GameSession).filter(
         GameSession.id == session_id,
@@ -82,7 +96,7 @@ def suggest_difficulty(
 @router.post("/memory/start", response_model=MemoryGameConfig)
 def start_memory(
     payload: GameSessionCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(player_starting_game),
     db: Session = Depends(get_db),
 ):
     session = GameSession(
@@ -124,7 +138,7 @@ def finish_memory(
 @router.post("/math/start", response_model=MathQuestion)
 def start_math(
     payload: GameSessionCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(player_starting_game),
     db: Session = Depends(get_db),
 ):
     session = GameSession(
@@ -186,7 +200,7 @@ def finish_math(
 @router.post("/face/start")
 def start_face(
     payload: GameSessionCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(player_starting_game),
     db: Session = Depends(get_db),
 ):
     try:
@@ -227,7 +241,7 @@ def finish_face(
 @router.post("/word/start")
 def start_word(
     payload: GameSessionCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(player_starting_game),
     db: Session = Depends(get_db),
 ):
     questions = word_game.generate_questions(payload.difficulty)
@@ -260,8 +274,14 @@ def finish_word(
     return _save_result(session, db, score, correct, total, _elapsed_seconds(session))
 
 
-def _start_session(game: GameType, payload: GameSessionCreate, total: int, user: User, db: Session) -> GameSession:
-    session = GameSession(user_id=user.id, game_type=game, difficulty=payload.difficulty, total_questions=total)
+def _start_session(
+    game: GameType, payload: GameSessionCreate, total: int, user: User, db: Session, secret: dict | None = None,
+) -> GameSession:
+    """Abre a sessão. `secret` (as respostas) fica só no servidor, para conferir o resultado no fim."""
+    session = GameSession(
+        user_id=user.id, game_type=game, difficulty=payload.difficulty, total_questions=total,
+        game_metadata=secret or {},
+    )
     db.add(session)
     db.commit()
     db.refresh(session)
@@ -272,7 +292,7 @@ def _start_session(game: GameType, payload: GameSessionCreate, total: int, user:
 @router.post("/race/start")
 def start_race(
     payload: GameSessionCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(player_starting_game),
     db: Session = Depends(get_db),
 ):
     require_game_access(current_user, GameType.RACE)
@@ -307,7 +327,7 @@ def finish_race(
 @router.post("/tug/start")
 def start_tug(
     payload: GameSessionCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(player_starting_game),
     db: Session = Depends(get_db),
 ):
     require_game_access(current_user, GameType.TUG)
@@ -341,3 +361,77 @@ def finish_tug(
     )
     score = tug_game.calculate_score(won, clicks, limit - played, session.difficulty)
     return _save_result(session, db, score, 1 if won else 0, 1, duration)
+
+
+def _int_metadata(payload: GameSessionFinish, key: str, low: int, high: int) -> int:
+    try:
+        value = int((payload.metadata or {}).get(key, 0))
+    except (TypeError, ValueError):
+        value = 0
+    return max(low, min(value, high))
+
+
+# ---------- ACHE O PIRATA ----------
+@router.post("/pirate/start")
+def start_pirate(
+    payload: GameSessionCreate,
+    current_user: User = Depends(player_starting_game),
+    db: Session = Depends(get_db),
+):
+    require_game_access(current_user, GameType.PIRATE)
+    public, answers = pirate_game.generate(payload.difficulty)
+    session = _start_session(GameType.PIRATE, payload, public["rounds"], current_user, db, {"pirates": answers})
+    return {"session_id": session.id, **public}
+
+
+@router.post("/pirate/finish/{session_id}", response_model=GameSessionOut)
+def finish_pirate(
+    session_id: int,
+    payload: GameSessionFinish,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    session = _open_session_for_finish(session_id, GameType.PIRATE, current_user, db)
+    answers = (session.game_metadata or {}).get("pirates", [])
+    total = session.total_questions
+    # O servidor confere qual figura foi tocada em cada cena; o "acertei" do app não conta.
+    found = pirate_game.count_found((payload.metadata or {}).get("picks"), answers)
+    duration = _elapsed_seconds(session)
+    if duration < found * pirate_game.MIN_SECONDS_PER_FIND:
+        found = 0
+    wrong = _int_metadata(payload, "wrong_taps", 0, 500)
+    score = pirate_game.calculate_score(found, total, wrong, duration, session.difficulty)
+    return _save_result(session, db, score, found, total, duration)
+
+
+# ---------- PEGUE A BORBOLETA ----------
+@router.post("/butterfly/start")
+def start_butterfly(
+    payload: GameSessionCreate,
+    current_user: User = Depends(player_starting_game),
+    db: Session = Depends(get_db),
+):
+    require_game_access(current_user, GameType.BUTTERFLY)
+    game = butterfly_game.generate(payload.difficulty)
+    secret = {"events": game["events"], "show_ms": game["show_ms"]}
+    session = _start_session(GameType.BUTTERFLY, payload, len(game["events"]), current_user, db, secret)
+    return {"session_id": session.id, **game}
+
+
+@router.post("/butterfly/finish/{session_id}", response_model=GameSessionOut)
+def finish_butterfly(
+    session_id: int,
+    payload: GameSessionFinish,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    session = _open_session_for_finish(session_id, GameType.BUTTERFLY, current_user, db)
+    secret = session.game_metadata or {}
+    events = secret.get("events", [])
+    duration = _elapsed_seconds(session)
+    result = butterfly_game.evaluate((payload.metadata or {}).get("taps"), events, int(secret.get("show_ms", 0)))
+    # Os bichos aparecem um depois do outro: um jogo de verdade não acaba antes disso.
+    if duration < butterfly_game.min_duration_seconds(events) * 0.8:
+        result = {"hits": 0, "rejections": 0, "stings": 0, "correct": 0, "avg_ms": None}
+    score = butterfly_game.calculate_score(result, session.difficulty)
+    return _save_result(session, db, score, result["correct"], len(events), duration)

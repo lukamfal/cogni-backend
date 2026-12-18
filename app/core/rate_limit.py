@@ -9,12 +9,12 @@ from threading import Lock
 
 import redis
 
-from app.core.config import settings
+from app.core.kv import make_client
 
 MAX_FAILURES = 5          # tentativas erradas permitidas
 WINDOW_SECONDS = 15 * 60  # por janela de 15 minutos
 
-_redis = redis.Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1)
+_redis = make_client()
 _memory: dict[str, tuple[int, float]] = {}
 _lock = Lock()
 

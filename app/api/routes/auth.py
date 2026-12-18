@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password, create_access_token, password_fingerprint
 from app.core import kv, rate_limit
@@ -19,8 +20,15 @@ def _token_for(user: User) -> str:
     return create_access_token(str(user.id), pwh=password_fingerprint(user.hashed_password))
 
 
+# Cadastros por IP por hora: impede alguém de criar milhares de contas falsas.
+# Em desenvolvimento o limite é alto, porque os testes automáticos criam muitas contas.
+MAX_REGISTERS_PER_HOUR = 1000 if settings.is_development else 10
+
+
 @router.post("/register", response_model=TokenOut, status_code=201)
-def register(payload: UserCreate, db: Session = Depends(get_db)):
+def register(payload: UserCreate, request: Request, db: Session = Depends(get_db)):
+    if kv.incr(f"register:ip:{_ip(request)}", 3600) > MAX_REGISTERS_PER_HOUR:
+        raise HTTPException(status_code=429, detail="Muitos cadastros feitos daqui. Tente de novo mais tarde.")
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="E-mail já cadastrado")
 

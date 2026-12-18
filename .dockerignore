@@ -1,0 +1,15 @@
+# Nunca vai para dentro da imagem: senhas e chaves ficam nas variáveis do serviço de hospedagem.
+.env
+.env.*
+!.env.example
+
+.git
+.github
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+uploads/*
+!uploads/.gitkeep
+tests/
+*.log
