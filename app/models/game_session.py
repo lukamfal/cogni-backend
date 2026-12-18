@@ -12,7 +12,7 @@ class GameType(str, enum.Enum):
     WORD = "word"
     RACE = "race"
     TUG = "tug"
-    PIRATE = "pirate"        # Ache o Pirata (Premium)
+    PIRATE = "pirate"        # Ache o Pirata (removido; fica para o histórico antigo)
     BUTTERFLY = "butterfly"  # Pegue a Borboleta (Premium)
 
 

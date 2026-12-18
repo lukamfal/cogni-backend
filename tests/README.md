@@ -1,6 +1,6 @@
 # Testes da API
 
-76 casos de teste (CT-01 a CT-76) que falam com a API rodando, do mesmo jeito que o app.
+67 casos de teste (CT-01 a CT-67) que falam com a API rodando, do mesmo jeito que o app.
 
 ```bash
 docker compose up -d          # a API precisa estar rodando
@@ -14,7 +14,7 @@ node tests/api/run-all.mjs    # Node.js 20 ou mais novo, sem instalar nada
 | `03-acompanhamento.test.mjs` | CT-21 a CT-30 | Familiar acompanhando com permissão |
 | `04-senha-e-planos.test.mjs` | CT-31 a CT-45 | Esqueci a senha e plano Premium |
 | `05-seguranca.test.mjs` | CT-46 a CT-60 | Ataques comuns (ID na URL, placar falso, chutar senha, SQL injection…) |
-| `06-jogos-premium.test.mjs` | CT-61 a CT-76 | Ache o Pirata e Pegue a Borboleta: acesso Premium, respostas que não vazam, placar conferido pelo servidor |
+| `06-jogos-premium.test.mjs` | CT-61 a CT-67 | Pegue a Borboleta: acesso Premium, respostas que não vazam, placar conferido pelo servidor |
 
 Cada teste cria contas novas (`teste-...@exemplo.com`), então pode rodar várias vezes.
 
